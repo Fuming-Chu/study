@@ -73,7 +73,7 @@ void route2(ThreadData *td)
 }
 
 
-//RAII风格的锁
+//  RAII风格的锁
 void route3(ThreadData *td)
 {
     while(true)
