@@ -21,7 +21,8 @@ namespace MyThread
 
     public:
         Thread(const std::string &name, func_t func)
-            : _name(name), _func(func)
+
+            : _name(name), _isrunning(false), _func(func)
         {
 
             std::cout<<"create"<<_name<<"done"<<std::endl;
@@ -73,8 +74,7 @@ namespace MyThread
 
         void join()
         {
-            if (!_isrunning)
-                ::pthread_join(_tid, nullptr);
+            ::pthread_join(_tid, nullptr);
             std::cout << _name << " is joined" << std::endl;
         }
 

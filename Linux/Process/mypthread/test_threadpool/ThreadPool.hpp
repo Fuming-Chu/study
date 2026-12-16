@@ -92,6 +92,25 @@ public:
         pthread_cond_init(&_cond, nullptr);
     }
 
+    // 懒汉单例：首次调用时创建线程池，并自动 Init + Start
+    static ThreadPool<T> *GetInstance()
+    {
+        if (_instance == nullptr)
+        {
+            static pthread_mutex_t inst_mutex = PTHREAD_MUTEX_INITIALIZER;
+            pthread_mutex_lock(&inst_mutex);
+            if (_instance == nullptr)
+            {
+                _instance = new ThreadPool<T>();
+                _instance->Init();
+                _instance->Start();
+                std::cout << "thread pool singleton created & started" << std::endl;
+            }
+            pthread_mutex_unlock(&inst_mutex);
+        }
+        return _instance;
+    }
+
     void Init()
     {
         func_t func = std::bind(&ThreadPool::HandlerTask, this, std::placeholders::_1);
@@ -120,6 +139,12 @@ public:
         _is_running = false;
         WakeUPAll();
         UnLockQueue();
+
+        // 等待所有工作线程退出
+        for (auto &thread : _threads)
+        {
+            thread.join();
+        }
     }
 
     void Equeue(const T &in)
@@ -155,4 +180,10 @@ private:
     pthread_cond_t _cond; // 线程没有任务的时候，都应该休眠
 
     int _sleep_thread_num;
+
+    static ThreadPool<T> *_instance; // 单例对象指针
 };
+
+// 静态成员初始化（模板类放在头文件里定义）
+template <typename T>
+ThreadPool<T> *ThreadPool<T>::_instance = nullptr;
