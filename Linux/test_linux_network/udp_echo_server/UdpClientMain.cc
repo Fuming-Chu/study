@@ -56,7 +56,7 @@ int main(int argc, char *argv[])
             if (m > 0)
             {
                 buffer[m] = 0;
-                std::cout << buffer << std::endl;
+                std::cout<<buffer << std::endl;
             }
             else
             {
