@@ -17,7 +17,7 @@
 static const int gsockfd = -1;
 static const u_int16_t glocalport = 8888;
 
-using func_t = std::function<void(int, const std::string &message, InetAddr &who)>;
+using func_tsv = std::function<void(int, const std::string &message, InetAddr &who)>;
 
 // UdpServer user("192...",8888);
 // 一般服务器主要是用来进行网络数据读取和写入的
@@ -25,7 +25,7 @@ using func_t = std::function<void(int, const std::string &message, InetAddr &who
 class UdpServer : public nocopy
 {
 public:
-    UdpServer(func_t func, u_int16_t localport = glocalport)
+    UdpServer(func_tsv func, u_int16_t localport = glocalport)
         : _func(func),
           _sockfd(gsockfd),
           _localport(localport),
@@ -85,13 +85,13 @@ public:
                 std::cout << "[" << addr.Ip() << ":" << addr.Port() << "]" << " ~ " << message << std::endl;
                 printf("rec success!\n");
 
-                _func(_sockfd,message,addr);    //拿到sockfd和message、addr 全带出来交给上层
+                _func(_sockfd, message, addr); // 拿到sockfd和message、addr 全带出来交给上层
             }
             else
             {
                 std::cout << "recvfrom error" << std::endl;
             }
-            sleep(1);
+
         }
 
         _isrunning = false;
@@ -110,5 +110,5 @@ private:
     // std::string _localip; // todo -- 不推荐指定IP
     bool _isrunning; // 用于判断服务是否运行
 
-    func_t _func;
+    func_tsv _func;
 };

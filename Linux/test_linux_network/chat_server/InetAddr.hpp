@@ -14,8 +14,12 @@ private:
     // 获取客户端端口，客户端的ip（注意网络序列转成主机）
     void ToHost(const struct sockaddr_in &addr)
     {
+        char ip_buf[32];
         _port = ntohs(addr.sin_port);
-        _ip = inet_ntoa(addr.sin_addr); // 用来把网络字节序的 IPv4 地址，转换成点分十进制字符串
+        //_ip = inet_ntoa(addr.sin_addr); // 用来把网络字节序的 IPv4 地址，转换成点分十进制字符串
+
+        ::inet_ntop(AF_INET,&addr.sin_addr,ip_buf,sizeof(ip_buf));  //新版
+        _ip = ip_buf;
     }
 
 public:
@@ -32,6 +36,11 @@ public:
     struct sockaddr_in Addr()
     {
         return _addr;
+    }
+
+    std::string AddrStr()
+    {
+        return _ip +" : " +std::to_string(_port);
     }
     
 
