@@ -4,6 +4,9 @@
 #include <cstring>
 #include <unistd.h>
 
+#include <sys/wait.h>
+#include <pthread.h>
+
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -62,12 +65,26 @@ public:
         std::cout << "listen success" << std::endl;
     }
 
+    //内部类
+    class ThreadData
+    {
+    public:
+        int _sockfd;
+        TcpServer* _self;
+        InetAddr _addr;
+    public:
+        ThreadData(int sockfd,TcpServer *self,const InetAddr &addr):_sockfd(sockfd),_self(self),_addr(addr)
+        {}
+    };
+
     void Loop()
     {
         _isrunnig = true;
 
         while (true)
         {
+            // signal(SIGCHLD,SIG_IGN);  //进程不再接收子进程退出通知，操作系统自动回收子进程资源
+
             // 4 获取连接 -- accept
             struct sockaddr_in client;
             socklen_t len = sizeof(client);
@@ -79,12 +96,70 @@ public:
             }
             // v0 -- 提供服务
             InetAddr addr(client);
-            std::cout << "accept success get a new link,info: "<<addr.AddrStr()<< std::endl;
+            std::cout << "accept success get a new link,info: " << addr.AddrStr() << std::endl;
 
-            Service(sockfd, addr);
+            // Service(sockfd, addr);
             // sleep(1);
+
+            //  因为 v0 版 一次只能处理一个连接（不能并发处理）
+            // 因为service 内部是一个长服务，如果客户端不退，就一直提供服务，Service就一直不退出了，就不能进行并发处理
+
+            // v1 --- 多进程版
+            // pid_t id = fork();
+            // if (id == 0)
+            // {
+            //     // child
+
+            //     //为了并发执行，这里 方法1 使用signal(SIGCHLD,SIG_IGN);
+            //     //方法2 借助孙子进程以及孤儿进程的特性 -- 孤儿进程最终OS会给领养
+            //     if(fork() > 0) exit(0); // 这里child直接退出->父进程会waitpid成功转而去执行其他服务，孙子进程会变成孤儿进程去执行下面的服务
+            //     Service(sockfd, addr);
+            //     // 子进程的文件描述符号表会将父进程的拷贝一份，最终父子进程会指向同一个文件
+            //     // 所以子进程一定可以看到sockfd，父进程的_listen_sockfd 亦可以看到，为了避免误操作，最好关闭_listen_sockfd
+            //     ::close(_listen_sockfd);
+            //     exit(0);
+            // }
+
+            // ::close(sockfd);
+            // int n = waitpid(id, nullptr, 0);
+            // if (n > 0)
+            // {
+            //     std::cout << "waitpid success" << std::endl;
+            // }
+
+            // //这里父进程 只需要不断获取连接和子进程就行，所以新获得的sockfd交给子进程就可以，自己关闭
+            // //而且如果父进程如果不关闭sockfd，会导致sockfd一直增多，只申请文件描述符，确不释放，会导致文件描述符泄露
+            // //所以及时把不用的文件描述关闭是一个良好的习惯
+
+            // v2 -- 多线程版
+            pthread_t tid;
+            ThreadData *td = new ThreadData(sockfd,this,addr);
+
+            pthread_create(&tid, nullptr, Execute, td);
+
+            // 线程分离 -- 不让主线程去等待新线程，让新线程去执行线程函数，让主线程去继续accept
+
         }
         _isrunnig = false;
+    }
+
+    static void *Execute(void *args) // 为了不让有this指针，这里使用static
+    {
+        ThreadData *td = static_cast<ThreadData*>(args);
+        pthread_detach(pthread_self());
+
+        //线程分离后，文件描述符sockfd这么交给子线程呢？
+
+        //子线程共享主线的sockfd 也就是共享文件描述符表
+        //另外多线程不能关闭文件描述符表，因为是共享的
+
+        //因为静态成员方法没有this指针，1 不能访问Service方法; 2拿不到sockfd
+        //所以 加一个 内部类ThreadData ,通过内部类的对象拿到 sockfd方法
+
+        td->_self->Service(td->_sockfd,td->_addr);
+        delete td;
+
+        return nullptr;
     }
 
     void Service(int sockfd, InetAddr addr)

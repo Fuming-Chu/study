@@ -23,6 +23,8 @@ public:
         ToHost(addr);
     }
 
+    InetAddr(){}
+
     bool operator == (const InetAddr& addr)
     {
         return (addr._ip == _ip && addr._port == _port);
