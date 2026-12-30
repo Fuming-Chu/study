@@ -1,0 +1,154 @@
+#pragma once
+
+#include <iostream>
+#include <string>
+#include <memory>
+#include <jsoncpp/json/json.h>
+
+// 设计一下协议的报头和报文的完整格式
+// "len"\r\n"{json}"\r\n --- 完整的报文，len 有效载荷的长度
+// \r\n: 区分len 和 json串
+
+static const std::string sep = "\r\n";
+
+// 添加报头
+std::string Encode(const std::string &jsonstr)
+{
+    int len = jsonstr.size();
+    std::string lenstr = std::to_string(len);
+
+    return lenstr + sep + jsonstr + sep;
+}
+
+std::string Decode(std::string &packagestream)
+{
+    auto pos = packagestream.find(sep);
+    if (pos == std::string::npos)
+        return std::string();
+
+    std::string lenstr = packagestream.substr(0, pos); // 字符串分割到"len"
+
+    int len = std::stoi(lenstr); // 拿到长度
+
+    // 计算一个完整的报文应该是多长？
+    int total = lenstr.size() + len + 2 * sep.size();
+
+    if (packagestream.size() < total)
+    {
+        return std::string();
+    }
+
+    std::string jsonstr = packagestream.substr(pos + sep.size(), len);
+
+    packagestream.erase(total);
+
+    return jsonstr;
+}
+
+class Request
+{
+public:
+    Request(){}
+    Request(int x, int y, char oper) : _x(x), _y(y), _oper(oper)
+    {
+    }
+
+    bool Serialize(std::string *out)
+    {
+        // 序列化
+
+        // 方式 1 自己做
+        // 方式 2 现成库 -- xml,json(jsoncpp),protobuf
+        // json支持各种格式的序列化的
+        Json::Value root;
+        root["x"] = _x;
+        root["y"] = _y;
+        root["oper"] = _oper;
+
+        Json::FastWriter writer;
+
+        // Json::StyledWriter writer;
+        std::string s = writer.write(root);
+
+        *out = s;
+        return true;
+    }
+    bool Deserialize(const std::string &in)
+    {
+        // 反序列化
+
+        Json::Value root;
+        Json::Reader reader;
+        bool res = reader.parse(in, root);
+
+        _x = root["x"].asInt();
+        _y = root["y"].asInt();
+        _oper = root["oper"].asInt();
+
+        return true;
+    }
+    ~Request() {}
+
+private:
+    int _x;
+    int _y;
+    char _oper; // + - * / %
+};
+
+class Response
+{
+public:
+    Response() {}
+
+    bool Serialize(std::string *out)
+    {
+        // 序列化
+
+        // 方式 1 自己做
+        // 方式 2 现成库 -- xml,json(jsoncpp),protobuf
+        // json支持各种格式的序列化的
+        Json::Value root;
+        root["result"] = _result;
+        root["code"] = _code;
+        root["desc_code"] = _desc_code;
+
+        Json::FastWriter writer;
+
+        // Json::StyledWriter writer;
+        std::string s = writer.write(root);
+
+        *out = s;
+        return true;
+    }
+    bool Deserialize(const std::string &in)
+    {
+        // 反序列化
+
+        Json::Value root;
+        Json::Reader reader;
+        bool res = reader.parse(in, root);
+        if (!res)
+            return false;
+        _result = root["result"].asInt();
+        _code = root["code"].asInt();
+        _desc_code = root["desc_code"].asString();
+
+        return true;
+    }
+    ~Response() {}
+
+private:
+    int _result;
+    int _code; // 0 success , 1 div zero ,2 非法操作
+    std::string _desc_code;
+};
+
+
+class Factory
+{
+public:
+    static std::shared_ptr<Request> BuildRequestDefault()
+    {
+        return std::make_shared<Request>();
+    }
+};
