@@ -3,6 +3,7 @@
 #include <iostream>
 #include <string>
 #include <memory>
+
 #include <jsoncpp/json/json.h>
 
 // 设计一下协议的报头和报文的完整格式
@@ -40,7 +41,7 @@ std::string Decode(std::string &packagestream)
 
     std::string jsonstr = packagestream.substr(pos + sep.size(), len);
 
-    packagestream.erase(total);
+    packagestream.erase(0,total);
 
     return jsonstr;
 }
@@ -48,7 +49,9 @@ std::string Decode(std::string &packagestream)
 class Request
 {
 public:
-    Request(){}
+    Request()
+    {
+    }
     Request(int x, int y, char oper) : _x(x), _y(y), _oper(oper)
     {
     }
@@ -87,6 +90,27 @@ public:
 
         return true;
     }
+
+    int X() 
+    {
+        return _x;
+    }
+    int Y()
+    {
+        return _y;
+    }
+    char Oper()
+    {
+        return _oper;
+    }
+
+    void SetValue(int x, int y , char oper)
+    {
+        _x = x;
+        _y = y;
+        _oper = oper;
+    }
+
     ~Request() {}
 
 private:
@@ -98,7 +122,9 @@ private:
 class Response
 {
 public:
-    Response() {}
+    Response() : _result(0), _code(0), _desc_code("success")
+    {
+    }
 
     bool Serialize(std::string *out)
     {
@@ -135,6 +161,25 @@ public:
 
         return true;
     }
+
+    void SetResult(int result)
+    {
+        _result = result;
+    }
+
+    void SetCode(int code)
+    {
+        _code = code;
+    }
+
+    void SetDescCode(const std::string &descCode)
+    {
+        _desc_code = descCode;
+    }
+    void PrintResult()
+    {
+        std::cout<<"result :"<<_result<<", code:"<<_code<<", desc: "<<_desc_code<<std::endl;
+    }
     ~Response() {}
 
 private:
@@ -143,7 +188,6 @@ private:
     std::string _desc_code;
 };
 
-
 class Factory
 {
 public:
@@ -151,4 +195,11 @@ public:
     {
         return std::make_shared<Request>();
     }
+
+    static std::shared_ptr<Response> BuildResponseDefault()
+    {
+        return std::make_shared<Response>();
+    }
+
+    //static std::shared_ptr<> 
 };

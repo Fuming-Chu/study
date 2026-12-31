@@ -52,10 +52,10 @@ namespace socket_ns
             CreateListenOrDie();
         }
 
-        void BuildClientSocket(const std::string &peerip, uint16_t peerport)
+        bool BuildClientSocket(const std::string &peerip, uint16_t peerport)
         {
             CreateSocketOrDie();
-            Connector(peerip, peerport);
+            return Connector(peerip, peerport);
         }
     };
 
